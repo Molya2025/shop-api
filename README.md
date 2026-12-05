@@ -2,6 +2,62 @@
 
 Node.js + Express + Sequelize негізіндегі интернет-дүкен API-і.
 
+## Жоба туралы
+
+**Shop API** — қарапайым интернет-дүкеннің серверлік бөлігі (REST API). Жүйеде екі рөл бар:
+
+- **customer** (сатып алушы) — тіркеліп, жүйеге кіреді, тауарларды көреді, тапсырыс береді, тек өз тапсырыстарын көреді және олардан бас тарта алады;
+- **admin** (әкімші) — тауарларды қосады, өзгертеді, жояды, барлық тапсырыстар мен пайдаланушыларды көреді, пайдаланушыға рөл тағайындайды.
+
+Жоба үш зертханалық жұмысты бір жүйеде біріктіреді: дерекқормен жұмыс (№7), деректерді тексеру мен қателерді өңдеу (№8), аутентификация және авторизация (№9-10). Сонымен қатар жобада браузерде тексеруге арналған қарапайым веб-бет, Postman коллекциясы және автоматты тесттер бар.
+
+### Технологиялар
+
+| Технология | Мақсаты |
+|---|---|
+| Node.js, Express | HTTP сервер және маршруттау |
+| Sequelize + SQLite | ORM және дерекқор (MySQL/Postgres-ке ауыстыруға болады) |
+| bcryptjs | Парольді хэштеу |
+| jsonwebtoken | JWT токен жасау және тексеру |
+| express-rate-limit | Сұраныс санын шектеу (429) |
+| dotenv | `.env` баптаулары |
+| node:test | Автоматты тесттер |
+
+### Жоба құрылымы
+
+```
+shop-api/
+├── public/index.html          # Браузерде тексеруге арналған бет
+├── src/
+│   ├── app.js                 # Express қосымшасы
+│   ├── server.js              # Серверді және дерекқорды іске қосу
+│   ├── config/db.js           # Sequelize қосылымы
+│   ├── models/                # User, Product, Order және байланыстар
+│   ├── controllers/           # auth, product, order, user логикасы
+│   ├── routes/index.js        # API маршруттары және валидация схемалары
+│   ├── middleware/            # auth, validate, errorHandler, rateLimiter, dbReady
+│   ├── errors/AppError.js     # Бизнес-қате кластары
+│   ├── utils/asyncHandler.js
+│   └── scripts/seed.js        # Әкімші мен бастапқы тауарларды құру
+├── tests/api.test.js          # 18 автотест
+├── postman_collection.json
+└── .env.example
+```
+
+### Дерекқор схемасы
+
+```
+users (id, name, email UNIQUE, password [bcrypt], role: admin|customer)
+  │ 1
+  │
+  │ N
+orders (id, userId → users, productId → products, quantity, total, status: new|paid|cancelled)
+  │ N
+  │
+  │ 1
+products (id, name UNIQUE, description, price, stock, category)
+```
+
 | Зертхана | Не орындалды | Қай файлда |
 |---|---|---|
 | №7 Дерекқормен байланыстыру | Sequelize арқылы қосылу (SQLite әдепкі, MySQL/Postgres `.env` арқылы), `User`, `Product`, `Order` модельдері, 1:N байланыстар, CRUD, транзакциялар | `src/config/db.js`, `src/models/*` |
