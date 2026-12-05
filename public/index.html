@@ -1,0 +1,159 @@
+<!doctype html>
+<html lang="kk">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Shop API</title>
+  <style>
+    * { box-sizing: border-box; }
+    body { font-family: system-ui, sans-serif; margin: 0; background: #f4f5f7; color: #1f2328; }
+    header { background: #24292f; color: #fff; padding: 14px 20px; display: flex; justify-content: space-between; align-items: center; }
+    main { max-width: 980px; margin: 20px auto; padding: 0 16px; display: grid; gap: 16px; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); }
+    section { background: #fff; border: 1px solid #d0d7de; border-radius: 8px; padding: 16px; }
+    h2 { margin: 0 0 12px; font-size: 17px; }
+    input, button { width: 100%; padding: 8px 10px; margin-bottom: 8px; border-radius: 6px; border: 1px solid #d0d7de; font: inherit; }
+    button { background: #1f6feb; color: #fff; border: 0; cursor: pointer; }
+    button.secondary { background: #6e7781; }
+    button.danger { background: #cf222e; width: auto; padding: 4px 10px; margin: 0; }
+    pre { background: #0d1117; color: #c9d1d9; padding: 12px; border-radius: 6px; overflow: auto; max-height: 320px; font-size: 13px; margin: 0; }
+    .wide { grid-column: 1 / -1; }
+    table { width: 100%; border-collapse: collapse; font-size: 14px; }
+    td, th { border-bottom: 1px solid #eaeef2; padding: 6px; text-align: left; }
+    .badge { font-size: 12px; padding: 2px 8px; border-radius: 10px; background: #57606a; }
+  </style>
+</head>
+<body>
+<header>
+  <strong>Shop API — Зертханалық №7-10</strong>
+  <span id="who" class="badge">қонақ</span>
+</header>
+<main>
+  <section>
+    <h2>Тіркелу — POST /api/register</h2>
+    <form id="registerForm">
+      <input name="name" placeholder="Аты" required>
+      <input name="email" placeholder="Email" required>
+      <input name="password" type="password" placeholder="Пароль (әріп + сан, ≥6)" required>
+      <button>Тіркелу</button>
+    </form>
+  </section>
+
+  <section>
+    <h2>Кіру — POST /api/login</h2>
+    <form id="loginForm">
+      <input name="email" placeholder="Email" required>
+      <input name="password" type="password" placeholder="Пароль" required>
+      <button>Кіру</button>
+    </form>
+    <button class="secondary" id="profileBtn">GET /api/profile</button>
+    <button class="secondary" id="logoutBtn">Шығу</button>
+  </section>
+
+  <section>
+    <h2>Тауар қосу (тек admin) — POST /api/products</h2>
+    <form id="productForm">
+      <input name="name" placeholder="Атауы" required>
+      <input name="price" type="number" step="0.01" placeholder="Бағасы" required>
+      <input name="stock" type="number" placeholder="Саны">
+      <button>Қосу</button>
+    </form>
+  </section>
+
+  <section class="wide">
+    <h2>Тауарлар — GET /api/products</h2>
+    <table><thead><tr><th>id</th><th>Атауы</th><th>Бағасы</th><th>Саны</th><th></th></tr></thead><tbody id="products"></tbody></table>
+  </section>
+
+  <section class="wide">
+    <h2>Сервер жауабы</h2>
+    <pre id="out">—</pre>
+  </section>
+</main>
+
+<script>
+  const out = document.getElementById('out');
+  let token = sessionStorage.getItem('token') || '';
+  let role = sessionStorage.getItem('role') || '';
+
+  function showWho() {
+    document.getElementById('who').textContent = token ? role : 'қонақ';
+  }
+
+  async function api(method, url, body) {
+    const headers = { 'Content-Type': 'application/json' };
+    if (token) headers.Authorization = 'Bearer ' + token;
+    const res = await fetch(url, { method, headers, body: body ? JSON.stringify(body) : undefined });
+    const data = await res.json().catch(() => null);
+    out.textContent = `${method} ${url}\n${res.status} ${res.statusText}\n\n` + JSON.stringify(data, null, 2);
+    return { status: res.status, data };
+  }
+
+  function formData(form) {
+    return Object.fromEntries([...new FormData(form)].filter(([, v]) => v !== ''));
+  }
+
+  document.getElementById('registerForm').onsubmit = async (e) => {
+    e.preventDefault();
+    await api('POST', '/api/register', formData(e.target));
+  };
+
+  document.getElementById('loginForm').onsubmit = async (e) => {
+    e.preventDefault();
+    const r = await api('POST', '/api/login', formData(e.target));
+    if (r.status === 200) {
+      token = r.data.token;
+      role = r.data.user.role;
+      sessionStorage.setItem('token', token);
+      sessionStorage.setItem('role', role);
+      showWho();
+    }
+  };
+
+  document.getElementById('profileBtn').onclick = () => api('GET', '/api/profile');
+  document.getElementById('logoutBtn').onclick = () => {
+    token = role = '';
+    sessionStorage.clear();
+    showWho();
+    out.textContent = 'Шықтыңыз';
+  };
+
+  document.getElementById('productForm').onsubmit = async (e) => {
+    e.preventDefault();
+    const d = formData(e.target);
+    d.price = Number(d.price);
+    if (d.stock !== undefined) d.stock = Number(d.stock);
+    const r = await api('POST', '/api/products', d);
+    if (r.status === 201) { e.target.reset(); loadProducts(); }
+  };
+
+  async function loadProducts() {
+    const res = await fetch('/api/products?limit=100');
+    const data = await res.json();
+    const tbody = document.getElementById('products');
+    tbody.innerHTML = '';
+    (data.data || []).forEach((p) => {
+      const tr = document.createElement('tr');
+      [p.id, p.name, p.price, p.stock].forEach((v) => {
+        const td = document.createElement('td');
+        td.textContent = v;
+        tr.appendChild(td);
+      });
+      const td = document.createElement('td');
+      const btn = document.createElement('button');
+      btn.className = 'danger';
+      btn.textContent = 'Жою';
+      btn.onclick = async () => {
+        const r = await api('DELETE', '/api/products/' + p.id);
+        if (r.status === 200) loadProducts();
+      };
+      td.appendChild(btn);
+      tr.appendChild(td);
+      tbody.appendChild(tr);
+    });
+  }
+
+  showWho();
+  loadProducts();
+</script>
+</body>
+</html>
